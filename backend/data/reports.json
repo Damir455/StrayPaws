@@ -1,0 +1,14 @@
+[
+  {
+    "id": "6786c70a-3b42-45d2-b33a-dfb1cc5e3ccb",
+    "userId": "0a6498ca-1682-46a9-bccc-218465347946",
+    "reporterName": "Damir",
+    "type": "Dog",
+    "location": "Sarajevo",
+    "condition": "Injured",
+    "urgency": "High",
+    "description": "Brown dog found near a park.",
+    "status": "Rescued",
+    "createdAt": "2026-12-18T15:29:02.384Z"
+  }
+]
