@@ -25,3 +25,6 @@ presentation/
 
 backend/data/users.json
 backend/data/reports.json
+
+# SQLite database
+backend/data/*.db*

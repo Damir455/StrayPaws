@@ -1,69 +1,38 @@
 const session = require("express-session");
-const { JsonStore } = require("./jsonStore");
+const { getDatabase } = require("./database");
 
-/**
- * File-backed express-session store (sessions.json). Keeps Express sessions
- * working the same way as the default MemoryStore, but sessions survive a
- * backend restart because they are persisted next to the other JSON data.
- */
-class JsonSessionStore extends session.Store {
-  constructor(filePath) {
-    super();
-    this.store = new JsonStore(filePath, {});
-  }
-
-  _prune(data) {
-    const now = Date.now();
-    let changed = false;
-    for (const [sid, sess] of Object.entries(data)) {
-      const expires = sess && sess.cookie && sess.cookie.expires;
-      if (expires && new Date(expires).getTime() <= now) {
-        delete data[sid];
-        changed = true;
-      }
-    }
-    return changed;
-  }
-
+/** express-session store backed by SQLite, so logins survive a backend restart. */
+class SqliteSessionStore extends session.Store {
   get(sid, callback) {
     try {
-      const sessions = this.store.read();
-      const existing = sessions[sid] || null;
-      if (existing) {
-        const expires = existing.cookie && existing.cookie.expires;
-        if (expires && new Date(expires).getTime() <= Date.now()) {
-          this.destroy(sid, () => callback(null, null));
-          return;
-        }
-      }
-      callback(null, existing);
+      const row = getDatabase()
+        .prepare("SELECT data FROM sessions WHERE sid = ? AND (expires IS NULL OR expires > ?)")
+        .get(sid, Date.now());
+      callback(null, row ? JSON.parse(row.data) : null);
     } catch (error) {
       callback(error);
     }
   }
 
-  set(sid, sess, callback) {
+  set(sid, sess, callback = () => {}) {
     try {
-      this.store.update((sessions) => {
-        this._prune(sessions);
-        sessions[sid] = sess;
-      });
-      if (callback) callback(null);
+      const db = getDatabase();
+      const expires = sess.cookie && sess.cookie.expires;
+      db.prepare("DELETE FROM sessions WHERE expires <= ?").run(Date.now());
+      db.prepare("INSERT OR REPLACE INTO sessions (sid, data, expires) VALUES (?, ?, ?)")
+        .run(sid, JSON.stringify(sess), expires ? new Date(expires).getTime() : null);
+      callback(null);
     } catch (error) {
-      if (callback) callback(error);
-      else throw error;
+      callback(error);
     }
   }
 
-  destroy(sid, callback) {
+  destroy(sid, callback = () => {}) {
     try {
-      this.store.update((sessions) => {
-        delete sessions[sid];
-      });
-      if (callback) callback(null);
+      getDatabase().prepare("DELETE FROM sessions WHERE sid = ?").run(sid);
+      callback(null);
     } catch (error) {
-      if (callback) callback(error);
-      else throw error;
+      callback(error);
     }
   }
 
@@ -72,4 +41,4 @@ class JsonSessionStore extends session.Store {
   }
 }
 
-module.exports = { JsonSessionStore };
+module.exports = { SqliteSessionStore };

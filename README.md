@@ -14,7 +14,7 @@ The app keeps the original green/light StrayPaws visual identity (`#F8F7F2` back
 
 ### Prerequisites
 
-- Node.js 20+ (tested on Node 26)
+- Node.js 22.13+ (for the built-in `node:sqlite` module)
 - npm
 
 ### Backend
@@ -28,7 +28,7 @@ npm start              # http://localhost:3000 (or: npm run dev for auto-reload)
 
 On first start the backend:
 
-- seeds ten starter animals (Tomo, Medo, Rio, Kiwi, Loki, Pahulja, Milo, Mrvica, Garov and Kiki) into `backend/data/animals.json` **only if that file is empty**; their photos are bundled in `frontend/public/animals/` (served at `/animals/...`);
+- seeds ten starter animals (Tomo, Medo, Rio, Kiwi, Loki, Pahulja, Milo, Mrvica, Garov and Kiki) into the `animals` table **only if it is empty**; their photos are bundled in `frontend/public/animals/` (served at `/animals/...`);
 - creates an initial Shelter administrator **only if no Shelter user exists yet**:
 
 | Environment | Email | Password |
@@ -71,7 +71,7 @@ The suite uses `node:test`, a temporary data/upload directory and a random port,
 | `CLIENT_ORIGINS` | `http://localhost:5173,http://127.0.0.1:5173` | Comma-separated list of origins allowed for credentialed CORS. |
 | `ADMIN_EMAIL` / `ADMIN_PASSWORD` | dev defaults `shelter@straypaws.local` / `Shelter123!` | Initial Shelter administrator. In production only used when both are non-empty. |
 | `SEED_ADMIN` | `true` | Set to `false` to disable admin auto-seeding. |
-| `DATA_DIR` | `backend/data` | Directory for JSON data files and `sessions.json`. |
+| `DATA_DIR` | `backend/data` | Directory for `straypaws.db` (and any JSON files to import). |
 | `UPLOAD_DIR` | `backend/uploads` | Directory for uploaded images. |
 | `LOGIN_RATE_LIMIT_MAX` | `20` per 15 min | Failed + successful login attempts per IP+email. |
 | `REGISTER_RATE_LIMIT_MAX` | `20` per hour | Registrations per IP. |
@@ -214,7 +214,7 @@ backend/
   routes/                thin routers per resource (auth, users, animals, reports, applications, dashboard, stats)
   controllers/           request validation + orchestration + JSON response or form redirect
   services/
-    jsonStore.js         atomic JSON file store (temp file + rename, cached, clone-on-read)
+    database.js          SQLite connection, table definitions and one-time JSON import
     db.js                named store registry
     users.js animals.js reports.js applications.js
     sessionStore.js      file-backed express-session store (sessions survive restart)
@@ -224,7 +224,7 @@ backend/
     forms.js             HTML form detection, safe returnTo paths, 303 redirect helper
     uploads.js           magic-byte image check + random-filename save
     session.js           promisified session regenerate/save/destroy
-  data/                  users.json, animals.json, reports.json, applications.json, sessions.json
+  data/                  straypaws.db
   uploads/               uploaded images (random names)
   tests/api.test.js      integration test suite (node:test)
   .env.example
@@ -248,12 +248,15 @@ frontend/src/
 
 ### Data storage & persistence
 
-- **Storage:** JSON files in `backend/data` via `JsonStore`. Writes are atomic (write temp file + rename) and each read returns a deep clone, so callers cannot mutate cached data accidentally.
-- **Sessions:** stored in `backend/data/sessions.json` (custom `express-session` store), so logins survive backend restarts. Session ID is regenerated on login and password change. Verified by an automated restart test that drops all cached modules, restarts the server on the same data directory and reuses the old cookie.
+- **Storage:** SQLite, in `backend/data/straypaws.db`, using Node's built-in `node:sqlite` module. There is one table per collection (`users`, `animals`, `reports`, `applications`) with one column per field; user emails are unique.
+- **Writes:** each update runs in a transaction. The service layer currently rewrites the whole table, which is fine for this data volume.
+- **Import:** on first start, existing `users.json`, `animals.json`, `reports.json` and `applications.json` files are copied into the database once. The JSON files are not updated afterwards.
+- **Sessions:** stored in the `sessions` table, so logins survive backend restarts.
 - **Uploads:** files stored in `backend/uploads`; the URL is stored on the owning animal or report record.
-- **No database server is used.** This is intentional for the current scope (single-process deployment, small data volume, simple setup).
 
-### Database migration evaluation (not executed)
+### PostgreSQL migration evaluation (not executed)
+
+The notes below were written for the earlier JSON storage; SQLite now provides transactions, but not foreign keys here.
 
 Moving from JSON files to a relational database (e.g., PostgreSQL) was evaluated but **not performed** (the requirements ask to document the evaluation, not migrate).
 
@@ -346,14 +349,14 @@ Moving from JSON files to a relational database (e.g., PostgreSQL) was evaluated
 
 ## 9. Known limitations
 
-- JSON-file storage is single-process only; horizontal scaling would need a real database (see section 6).
+- SQLite storage is meant for a single server; horizontal scaling would need a real database (see section 6).
 - Rate limiting is in-memory per backend process (resets on restart; not shared across instances).
 - Uploaded images are stored on local disk; orphaned files are not garbage-collected when a photo is replaced/removed.
 - Uploads accept images up to 5 MB and rely on magic-byte + MIME checks; there is no virus scanning or image re-encoding.
 - No email verification or password-reset flow; there are no email or in-app notifications.
 - No pagination for animal/application/user lists (fine for current data volume).
 - Admin creation in development uses a documented default password; change it after first login.
-- Sessions are persisted in a JSON file (`sessions.json`); suitable for dev/small deployments, not multi-instance production.
+- Sessions are persisted in SQLite; suitable for dev/small deployments, not multi-instance production.
 - Public report photos/uploads are public URLs (unguessable UUID names) without per-file authorization.
 - Map tiles are loaded from OpenStreetMap over the internet and "Open in Google Maps" opens an external site; without internet the map background is blank (clicking still records coordinates). Browser geolocation ("Use my location") only works on `localhost` or HTTPS; clicking the map always works as a fallback.
 

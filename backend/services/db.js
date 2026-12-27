@@ -1,27 +1,31 @@
-const path = require("path");
-const config = require("../config");
-const { JsonStore } = require("./jsonStore");
+const { TABLES, getDatabase, transaction, replaceRows } = require("./database");
 
-const COLLECTION_FILES = {
-  users: "users.json",
-  animals: "animals.json",
-  reports: "reports.json",
-  applications: "applications.json",
-};
-
-const stores = new Map();
+function readRows(table) {
+  const rows = getDatabase().prepare(`SELECT * FROM ${table} ORDER BY position`).all();
+  return rows.map(({ position, ...row }) => {
+    if (table === "animals") row.archived = Boolean(row.archived);
+    return row;
+  });
+}
 
 function getStore(name) {
-  if (!COLLECTION_FILES[name]) {
+  if (!Object.hasOwn(TABLES, name)) {
     throw new Error(`Unknown data collection: ${name}`);
   }
-  if (!stores.has(name)) {
-    stores.set(
-      name,
-      new JsonStore(path.join(config.dataDir, COLLECTION_FILES[name]), [])
-    );
-  }
-  return stores.get(name);
+  return {
+    read: () => readRows(name),
+    // Runs `mutator` on a copy of the rows and saves them in one transaction.
+    // If the mutator throws, nothing is written.
+    update(mutator) {
+      const db = getDatabase();
+      return transaction(db, () => {
+        const draft = readRows(name);
+        const result = mutator(draft);
+        replaceRows(db, name, draft);
+        return result === undefined ? draft : result;
+      });
+    },
+  };
 }
 
 module.exports = { getStore };

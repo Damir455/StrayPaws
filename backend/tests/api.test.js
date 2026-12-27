@@ -108,7 +108,8 @@ function postMultipart(client, urlPath, fields, file) {
 }
 
 function readDataFile(name) {
-  return JSON.parse(fs.readFileSync(path.join(DATA_DIR, name), "utf8"));
+  const { getStore } = require("../services/db");
+  return getStore(name.replace(".json", "")).read();
 }
 
 function clearBackendRequireCache() {
@@ -1244,7 +1245,7 @@ test("14. all important data survives a backend restart", async () => {
   clearBackendRequireCache();
   const restarted = await startServer();
   server = restarted.server;
-  // Clients keep their cookies (sessions are persisted in sessions.json)
+  // Clients keep their cookies (sessions are persisted in SQLite)
   const newBaseUrl = restarted.baseUrl;
   baseUrl = newBaseUrl;
   for (const key of ["alice", "bob", "carol", "dana", "admin"]) {

@@ -5,7 +5,7 @@ const session = require("express-session");
 const helmet = require("helmet");
 
 const config = require("./config");
-const { JsonSessionStore } = require("./services/sessionStore");
+const { SqliteSessionStore } = require("./services/sessionStore");
 const { seedInitialData, ensureSeedAdmin } = require("./services/seed");
 const { attachUser } = require("./middleware/auth");
 const { createRateLimiter } = require("./middleware/rateLimit");
@@ -85,7 +85,7 @@ async function createApp() {
     session({
       name: config.cookieName,
       secret: config.sessionSecret,
-      store: new JsonSessionStore(path.join(config.dataDir, "sessions.json")),
+      store: new SqliteSessionStore(),
       resave: false,
       saveUninitialized: false,
       cookie: {
