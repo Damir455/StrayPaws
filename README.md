@@ -353,14 +353,4 @@ Moving from JSON files to a relational database (e.g., PostgreSQL) was evaluated
 - Sessions are persisted in a JSON file (`sessions.json`); suitable for dev/small deployments, not multi-instance production.
 - Public report photos/uploads are public URLs (unguessable UUID names) without per-file authorization.
 
-## 10. Optional production hardening (not required for the course project)
 
-The core project requirements are complete. The items below are only relevant if StrayPaws were deployed for real, at scale:
-
-1. Migrate to PostgreSQL (section 6) with Redis/file-backed rate limiting and sessions before any multi-instance deployment.
-2. Add pagination/infinite scroll to listings and application/user tables.
-3. Add image re-encoding/thumbnails and cleanup of orphaned uploads.
-4. Add email notifications and password reset.
-5. Add E2E tests (Playwright) for citizen → volunteer → shelter workflows and accessibility checks.
-6. Add audit logging of admin actions in a durable store and an admin UI for activity history.
-7. Add structured logging/monitoring and containerized deployment with HTTPS-only cookies (`NODE_ENV=production`).
