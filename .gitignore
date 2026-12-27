@@ -1,0 +1,21 @@
+
+node_modules/
+backend/node_modules/
+frontend/node_modules/
+
+frontend/dist/
+
+backend/.env
+.env
+
+backend/data/sessions.json
+
+backend/uploads/*
+!backend/uploads/.gitkeep
+
+.DS_Store
+
+PRESENTATION.md
+
+# old duplicate slide export at the repo root; the current one lives in presentation/
+/StrayPaws-Slides.pdf
