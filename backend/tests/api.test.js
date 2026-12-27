@@ -160,10 +160,10 @@ test("0. server boots, seeds data and exposes security headers", async () => {
 
   const animals = await anon().get("/api/animals");
   assert.equal(animals.status, 200);
-  assert.equal(animals.data.animals.length, 3);
+  assert.equal(animals.data.animals.length, 10);
   assert.deepEqual(
     animals.data.animals.map((a) => a.name).sort(),
-    ["Buddy", "Luna", "Max"]
+    ["Garov", "Kiki", "Kiwi", "Loki", "Medo", "Milo", "Mrvica", "Pahulja", "Rio", "Tomo"]
   );
   for (const animal of animals.data.animals) {
     assert.equal(animal.status, "Available");
@@ -181,10 +181,10 @@ test("0. server boots, seeds data and exposes security headers", async () => {
 test("1. animal search and type filter work server-side", async () => {
   const client = anon();
   const byType = await client.get("/api/animals?type=Cat");
-  assert.deepEqual(byType.data.animals.map((a) => a.name), ["Luna"]);
+  assert.deepEqual(byType.data.animals.map((a) => a.name), ["Tomo", "Mrvica", "Kiki"]);
 
-  const bySearch = await client.get("/api/animals?search=luna");
-  assert.deepEqual(bySearch.data.animals.map((a) => a.name), ["Luna"]);
+  const bySearch = await client.get("/api/animals?search=kiki");
+  assert.deepEqual(bySearch.data.animals.map((a) => a.name), ["Kiki"]);
 
   const invalidFilter = await client.get("/api/animals?type=Dragon");
   assert.equal(invalidFilter.status, 400);
@@ -194,7 +194,7 @@ test("1. animal search and type filter work server-side", async () => {
 
   const detail = await client.get("/api/animals/1");
   assert.equal(detail.status, 200);
-  assert.equal(detail.data.animal.name, "Max");
+  assert.equal(detail.data.animal.name, "Tomo");
 
   const missing = await client.get("/api/animals/not-a-real-id");
   assert.equal(missing.status, 404);
@@ -326,6 +326,83 @@ test("4. citizen submits reports; public list is sanitised; persistence verified
   assert.equal(badType.status, 400);
   assert.ok(badType.data.errors.type);
 
+  // "Other" must say which kind of animal it is; Bird/Rabbit are valid types.
+  const otherWithoutDetail = await state.alice.post("/api/reports", {
+    type: "Other",
+    location: "Somewhere",
+    condition: "Stray",
+    urgency: "Normal",
+    description: "A small animal hiding under a bench.",
+  });
+  assert.equal(otherWithoutDetail.status, 400);
+  assert.ok(otherWithoutDetail.data.errors.otherType);
+
+  const otherDetailTooShort = await state.alice.post("/api/reports", {
+    type: "Other",
+    otherType: "X",
+    location: "Somewhere",
+    condition: "Stray",
+    urgency: "Normal",
+    description: "A small animal hiding under a bench.",
+  });
+  assert.equal(otherDetailTooShort.status, 400);
+  assert.ok(otherDetailTooShort.data.errors.otherType);
+
+  // Map pin validation: coordinates must be paired and within valid ranges.
+  const badPin = await state.alice.post("/api/reports", {
+    type: "Dog",
+    location: "",
+    lat: 95,
+    lng: 18.4,
+    condition: "Stray",
+    urgency: "Normal",
+    description: "Pin outside the valid latitude range should be rejected.",
+  });
+  assert.equal(badPin.status, 400);
+  assert.ok(badPin.data.errors.lat);
+
+  const halfPin = await state.alice.post("/api/reports", {
+    type: "Dog",
+    lat: 43.8563,
+    condition: "Stray",
+    urgency: "Normal",
+    description: "A pin without longitude should be rejected.",
+  });
+  assert.equal(halfPin.status, 400);
+  assert.ok(halfPin.data.errors.lng);
+
+  const noLocation = await state.alice.post("/api/reports", {
+    type: "Dog",
+    condition: "Stray",
+    urgency: "Normal",
+    description: "A report without text or pin should be rejected.",
+  });
+  assert.equal(noLocation.status, 400);
+  assert.match(noLocation.data.errors.location, /enter a location or drop a pin/i);
+
+  // Description rule: required (5+ characters) without a photo, optional with one.
+  const noDescriptionOrPhoto = await state.alice.post("/api/reports", {
+    type: "Dog",
+    location: "Park near the river",
+    condition: "Stray",
+    urgency: "Normal",
+    description: "",
+  });
+  assert.equal(noDescriptionOrPhoto.status, 400);
+  assert.match(noDescriptionOrPhoto.data.errors.description, /add a description.*or attach a photo/i);
+
+  const photoWithoutDescription = await state.alice.post("/api/reports", {
+    type: "Dog",
+    location: "",
+    condition: "Stray",
+    urgency: "Normal",
+    description: "",
+    photo: "https://example.com/stray-dog.jpg",
+  });
+  assert.equal(photoWithoutDescription.status, 400);
+  assert.equal(photoWithoutDescription.data.errors.description, undefined);
+  assert.ok(photoWithoutDescription.data.errors.location);
+
   const unauth = await anon().post("/api/reports", {
     type: "Dog",
     location: "Park",
@@ -351,16 +428,24 @@ test("4. citizen submits reports; public list is sanitised; persistence verified
   const res2 = await state.alice.post("/api/reports", {
     type: "Cat",
     location: "Old market square",
+    lat: 43.8582,
+    lng: 18.4165,
     condition: "Sick",
     urgency: "Emergency",
     description: "Small cat coughing and unable to eat for two days.",
   });
   assert.equal(res2.status, 201);
+  assert.equal(res2.data.report.lat, 43.8582);
+  assert.equal(res2.data.report.lng, 18.4165);
   state.report2Id = res2.data.report.id;
 
   const stored = readDataFile("reports.json");
   assert.equal(stored.length, 2);
   assert.equal(stored.find((r) => r.id === state.report1Id).status, "Pending");
+  const storedWithPin = stored.find((r) => r.id === state.report2Id);
+  assert.equal(storedWithPin.lat, 43.8582);
+  assert.equal(storedWithPin.lng, 18.4165);
+  assert.equal(storedWithPin.location, "Old market square");
 
   const publicList = await anon().get("/api/reports");
   assert.equal(publicList.status, 200);
@@ -370,6 +455,9 @@ test("4. citizen submits reports; public list is sanitised; persistence verified
     assert.equal(report.reporterName, undefined);
     assert.ok(report.status);
   }
+  const publicWithPin = publicList.data.reports.find((report) => report.id === state.report2Id);
+  assert.equal(publicWithPin.lat, 43.8582);
+  assert.equal(publicWithPin.lng, 18.4165);
 
   const mine = await state.alice.get("/api/reports/mine");
   assert.equal(mine.status, 200);
@@ -624,21 +712,21 @@ test("7. Shelter admin manages animal listings; volunteers/citizens cannot", asy
   assert.equal(archived.data.animal.archived, true);
 
   const publicList = await anon().get("/api/animals");
-  assert.equal(publicList.data.animals.length, 3);
+  assert.equal(publicList.data.animals.length, 10);
   assert.equal(publicList.data.animals.some((a) => a.id === state.rockyId), false);
   assert.equal((await anon().get(`/api/animals/${state.rockyId}`)).status, 404);
 
   const adminList = await state.admin.get("/api/animals?includeArchived=true");
-  assert.equal(adminList.data.animals.length, 4);
+  assert.equal(adminList.data.animals.length, 11);
   assert.equal(adminList.data.animals.find((a) => a.id === state.rockyId).archived, true);
 
   const publicInclude = await anon().get("/api/animals?includeArchived=true");
-  assert.equal(publicInclude.data.animals.length, 3);
+  assert.equal(publicInclude.data.animals.length, 10);
 
   const restored = await state.admin.post(`/api/animals/${state.rockyId}/restore`);
   assert.equal(restored.status, 200);
   assert.equal(restored.data.animal.archived, false);
-  assert.equal((await anon().get("/api/animals")).data.animals.length, 4);
+  assert.equal((await anon().get("/api/animals")).data.animals.length, 11);
 
   const stored = readDataFile("animals.json");
   assert.ok(stored.some((a) => a.id === state.rockyId && a.name === "Rocky"));
@@ -858,7 +946,7 @@ test("9. application review: approve/reject, terminal states, animal status side
     animalId: "2",
     type: "Fostering",
     phone: "+387 63 333 444",
-    reason: "I can foster Luna in a quiet apartment for a few months.",
+    reason: "I can foster Medo in a quiet apartment for a few months.",
   });
   assert.equal(fosterRes.status, 201);
   state.fosterAppId = fosterRes.data.application.id;
@@ -873,7 +961,7 @@ test("9. application review: approve/reject, terminal states, animal status side
     animalId: "2",
     type: "Adoption",
     phone: "+387 62 222 333",
-    reason: "I would like to adopt Luna from the shelter.",
+    reason: "I would like to adopt Medo from the shelter.",
   });
   assert.equal(applyFosterInCare.status, 409);
   assert.match(applyFosterInCare.data.message, /foster care/i);
@@ -885,12 +973,12 @@ test("9. application review: approve/reject, terminal states, animal status side
   assert.equal(bobReject.status, 200);
   assert.equal(bobReject.data.application.status, "Rejected");
 
-  // Dana opens one more application for Buddy and leaves it Pending
+  // Dana opens one more application for Rio and leaves it Pending
   const danaBuddy = await state.dana.post("/api/applications", {
     animalId: "3",
     type: "Adoption",
     phone: "+387 63 333 444",
-    reason: "Buddy sounds like a great walking companion for me.",
+    reason: "Rio would be a lovely little companion for me.",
   });
   assert.equal(danaBuddy.status, 201);
   state.buddyAppId = danaBuddy.data.application.id;
@@ -1090,7 +1178,7 @@ test("12. dashboards return only the simplified statistics per role", async () =
 
   // Reports: report1 Rescued (High), report2 Rejected (Emergency), report3 Pending (Normal)
   // Applications: alice Approved, bob Rejected, danaApp1 Rejected, danaApp2 Approved, foster Approved, buddy Pending
-  // Animals: Max Available, Luna In Foster Care, Buddy Available, Rocky Adopted
+  // Animals: 10 starters, Medo (id 2) In Foster Care, Rocky Adopted
   const alice = await state.alice.get("/api/dashboard");
   assert.equal(alice.status, 200);
   assert.equal(alice.data.role, "Citizen");
@@ -1123,8 +1211,8 @@ test("12. dashboards return only the simplified statistics per role", async () =
   const admin = await state.admin.get("/api/dashboard");
   assert.equal(admin.data.role, "Shelter");
   assert.deepEqual(admin.data.stats, {
-    totalAnimals: 4,
-    availableAnimals: 2,
+    totalAnimals: 11,
+    availableAnimals: 9,
     activeReports: 1,
     pendingApplications: 1,
     totalUsers: 5,
@@ -1181,7 +1269,7 @@ test("14. all important data survives a backend restart", async () => {
   assert.equal(pending.status, "Pending");
 
   const animals = await anon().get("/api/animals");
-  assert.equal(animals.data.animals.length, 4);
+  assert.equal(animals.data.animals.length, 11);
   const rocky = animals.data.animals.find((a) => a.id === state.rockyId);
   assert.equal(rocky.status, "Adopted");
   assert.equal(rocky.image, state.uploadedUrl);
@@ -1202,8 +1290,8 @@ test("14. all important data survives a backend restart", async () => {
 
   const dashboard = await state.admin.get("/api/dashboard");
   assert.deepEqual(dashboard.data.stats, {
-    totalAnimals: 4,
-    availableAnimals: 2,
+    totalAnimals: 11,
+    availableAnimals: 9,
     activeReports: 1,
     pendingApplications: 1,
     totalUsers: 5,
@@ -1225,7 +1313,7 @@ test("15. public stats expose aggregate counts only (no personal data)", async (
   assert.deepEqual(res.data.stats, {
     animalsRescued: 1,
     activeReports: 1,
-    animalsAvailable: 2,
+    animalsAvailable: 9,
     animalsAdopted: 1,
     animalsInFosterCare: 1,
     communityMembers: 5,
@@ -1421,10 +1509,13 @@ test("17. classic HTML form submissions redirect (Post/Redirect/Get)", async () 
   );
 
   // Report form (multipart, like the real page because it has a file input).
+  // Pin-only report: no street/address text, only hidden map coordinates.
   const reportFields = {
     returnTo: "/report",
     type: "Dog",
-    location: "Central Park entrance",
+    location: "",
+    lat: "43.8563",
+    lng: "18.4131",
     condition: "Stray",
     urgency: "High",
     description: "Friendly thin dog near the park gate.",
@@ -1453,6 +1544,117 @@ test("17. classic HTML form submissions redirect (Post/Redirect/Get)", async () 
   assert.equal(savedReport.status, "Pending");
   assert.equal(savedReport.photo, "");
   assert.equal(savedReport.urgency, "High");
+  // Hidden map inputs in the multipart form are parsed as numbers and saved.
+  assert.equal(savedReport.location, "");
+  assert.equal(savedReport.lat, 43.8563);
+  assert.equal(savedReport.lng, 18.4131);
+
+  const noLocationForm = await postMultipart(client, "/api/reports", {
+    ...reportFields,
+    location: "",
+    lat: "",
+    lng: "",
+  });
+  assert.equal(noLocationForm.status, 303);
+  const noLocationTarget = redirectTarget(noLocationForm);
+  assert.equal(noLocationTarget.pathname, "/report");
+  assert.match(noLocationTarget.error, /enter a location or drop a pin/i);
+
+  // New report types: Bird is accepted directly, "Other" requires and saves
+  // the written animal type, and the public view shows it without identity.
+  const birdForm = await postMultipart(client, "/api/reports", {
+    ...reportFields,
+    type: "Bird",
+    otherType: "Should be ignored",
+    description: "Small green bird sitting on the park path.",
+  });
+  assert.equal(birdForm.status, 303);
+  assert.equal(redirectTarget(birdForm).pathname, "/profile");
+  const savedBird = (await client.get("/api/reports/mine")).data.reports.find(
+    (item) => item.description === "Small green bird sitting on the park path."
+  );
+  assert.ok(savedBird);
+  assert.equal(savedBird.type, "Bird");
+  assert.equal(savedBird.otherType, "");
+
+  const otherMissingForm = await postMultipart(client, "/api/reports", {
+    ...reportFields,
+    type: "Other",
+    otherType: "",
+    description: "Small shy animal near the park gate.",
+  });
+  assert.equal(otherMissingForm.status, 303);
+  const otherMissingTarget = redirectTarget(otherMissingForm);
+  assert.equal(otherMissingTarget.pathname, "/report");
+  assert.match(otherMissingTarget.error, /other animal type is required/i);
+
+  const otherForm = await postMultipart(client, "/api/reports", {
+    ...reportFields,
+    type: "Other",
+    otherType: "  Ferret  ",
+    description: "Small ferret near the park gate.",
+  });
+  assert.equal(otherForm.status, 303);
+  assert.equal(redirectTarget(otherForm).pathname, "/profile");
+  const savedOther = (await client.get("/api/reports/mine")).data.reports.find(
+    (item) => item.description === "Small ferret near the park gate."
+  );
+  assert.ok(savedOther);
+  assert.equal(savedOther.type, "Other");
+  assert.equal(savedOther.otherType, "Ferret");
+
+  const publicOther = (await anon().get("/api/reports")).data.reports.find(
+    (item) => item.id === savedOther.id
+  );
+  assert.equal(publicOther.otherType, "Ferret");
+  assert.equal(publicOther.reporterName, undefined);
+  assert.equal(publicOther.userId, undefined);
+
+  // Description is optional when a photo is attached: a photo-only report works.
+  const noDescriptionForm = await postMultipart(client, "/api/reports", {
+    ...reportFields,
+    description: "",
+  });
+  assert.equal(noDescriptionForm.status, 303);
+  const noDescriptionTarget = redirectTarget(noDescriptionForm);
+  assert.equal(noDescriptionTarget.pathname, "/report");
+  assert.match(noDescriptionTarget.error, /add a description.*or attach a photo/i);
+
+  const reportPng = {
+    blob: new Blob(
+      [
+        Buffer.from(
+          "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+          "base64"
+        ),
+      ],
+      { type: "image/png" }
+    ),
+    name: "stray-dog.png",
+  };
+  const photoOnlyForm = await postMultipart(
+    client,
+    "/api/reports",
+    {
+      ...reportFields,
+      description: "",
+      location: "Park near the river",
+      lat: "",
+      lng: "",
+    },
+    reportPng
+  );
+  assert.equal(photoOnlyForm.status, 303);
+  assert.equal(redirectTarget(photoOnlyForm).pathname, "/profile");
+  const savedPhotoOnly = (await client.get("/api/reports/mine")).data.reports.find(
+    (item) => item.description === "" && item.photo.startsWith("/uploads/")
+  );
+  assert.ok(savedPhotoOnly);
+  assert.equal(savedPhotoOnly.type, "Dog");
+  assert.equal(savedPhotoOnly.photo.startsWith("/uploads/"), true);
+  const uploadedReportPhoto = await fetch(baseUrl + savedPhotoOnly.photo);
+  assert.equal(uploadedReportPhoto.status, 200);
+  assert.equal(uploadedReportPhoto.headers.get("content-type"), "image/png");
 
   // Unauthenticated form posts are redirected to the login page.
   const anonReport = await postMultipart(anon(), "/api/reports", reportFields);

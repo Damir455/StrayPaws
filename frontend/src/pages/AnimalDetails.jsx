@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useParams, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useParams, useSearchParams } from "react-router-dom";
 import { api } from "../api/client";
 import { useAuth } from "../context/useAuth";
 import Alert from "../components/Alert";
@@ -20,9 +20,16 @@ function DetailRow({ label, value }) {
 
 function AnimalDetails() {
   const { id } = useParams();
+  const location = useLocation();
   const { user, loading: authLoading } = useAuth();
   const [searchParams] = useSearchParams();
   const error = searchParams.get("error");
+  // Return to the filtered list the visitor came from (e.g. /adoption?type=Dog).
+  const from = location.state?.from;
+  const backTo =
+    typeof from === "string" && (from === "/adoption" || from.startsWith("/adoption?"))
+      ? from
+      : "/adoption";
 
   const [animal, setAnimal] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -141,7 +148,7 @@ function AnimalDetails() {
   return (
     <div className="page-shell">
       <div className="container-page">
-        <Link to="/adoption" className="link inline-flex items-center gap-1">
+        <Link to={backTo} className="link inline-flex items-center gap-1">
           ← Back to Animals
         </Link>
 
@@ -154,12 +161,14 @@ function AnimalDetails() {
         <div className="mt-6 grid gap-8 lg:grid-cols-[1.15fr_1fr]">
           {/* Animal information */}
           <div className="card overflow-hidden">
-            <img
-              src={animal.image || PLACEHOLDER_IMAGE}
-              onError={handleImageError}
-              alt={`${animal.name}, a ${animal.type.toLowerCase()}`}
-              className="h-72 w-full object-cover sm:h-96"
-            />
+            <div className="flex items-center justify-center bg-green-50">
+              <img
+                src={animal.image || PLACEHOLDER_IMAGE}
+                onError={handleImageError}
+                alt={`${animal.name}, a ${animal.type.toLowerCase()}`}
+                className="aspect-square w-full object-contain"
+              />
+            </div>
 
             <div className="p-5 sm:p-6">
               <h1 className="text-3xl font-bold text-green-900 sm:text-4xl">{animal.name}</h1>

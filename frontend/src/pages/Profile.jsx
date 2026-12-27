@@ -4,9 +4,10 @@ import { api } from "../api/client";
 import { useAuth } from "../context/useAuth";
 import Alert from "../components/Alert";
 import EmptyState from "../components/EmptyState";
+import MapLink from "../components/MapLink";
 import { Spinner } from "../components/Loading";
 import StatusBadge from "../components/StatusBadge";
-import { formatDate, formatDateTime, initials } from "../utils/format";
+import { formatDate, formatDateTime, initials, reportTypeLabel } from "../utils/format";
 
 function Profile() {
   const { user } = useAuth();
@@ -258,14 +259,17 @@ function Profile() {
                   <li key={report.id} className="py-4 first:pt-2 last:pb-0">
                     <div className="flex flex-wrap items-start justify-between gap-2">
                       <p className="font-semibold text-gray-800">
-                        {report.type} • {report.condition}
+                        {reportTypeLabel(report)} • {report.condition}
                       </p>
                       <div className="flex flex-wrap items-center gap-2">
                         <StatusBadge status={report.urgency} />
                         <StatusBadge status={report.status} />
                       </div>
                     </div>
-                    <p className="mt-1 text-sm text-gray-600">📍 {report.location}</p>
+                    <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-gray-600">
+                      <span>📍 {report.location || "Pinned on map"}</span>
+                      <MapLink location={report.location} lat={report.lat} lng={report.lng} />
+                    </p>
                     <p className="mt-0.5 text-xs text-gray-500">
                       Submitted {formatDateTime(report.createdAt)}
                     </p>

@@ -1,19 +1,20 @@
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import StatusBadge from "./StatusBadge";
 import { PLACEHOLDER_IMAGE, handleImageError } from "../utils/format";
 
 function AnimalCard({ animal }) {
+  const location = useLocation();
   const details = [animal.breed, animal.age, animal.gender, animal.size].filter(Boolean).join(" • ");
 
   return (
     <article className="card flex flex-col overflow-hidden transition-shadow hover:shadow-lg">
-      <div className="relative">
+      <div className="relative bg-green-50">
         <img
           src={animal.image || PLACEHOLDER_IMAGE}
           onError={handleImageError}
           alt={`${animal.name}, a ${animal.type.toLowerCase()} available at StrayPaws`}
           loading="lazy"
-          className="h-52 w-full object-cover"
+          className="aspect-square w-full object-contain"
         />
         <span className="absolute left-3 top-3">
           <StatusBadge status={animal.status} className="shadow-sm" />
@@ -36,7 +37,11 @@ function AnimalCard({ animal }) {
           </p>
         )}
 
-        <Link to={`/animal/${animal.id}`} className="btn btn-primary mt-4 w-full">
+        <Link
+          to={`/animal/${animal.id}`}
+          state={{ from: location.pathname + location.search }}
+          className="btn btn-primary mt-4 w-full"
+        >
           View Details
         </Link>
       </div>

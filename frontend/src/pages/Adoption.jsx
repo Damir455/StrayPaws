@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { api } from "../api/client";
 import AnimalCard from "../components/AnimalCard";
 import Alert from "../components/Alert";
@@ -6,29 +7,32 @@ import EmptyState from "../components/EmptyState";
 import { Spinner } from "../components/Loading";
 import { ANIMAL_TYPES } from "../constants";
 
-const INITIAL_FILTERS = { search: "", type: "All" };
-
 function Adoption() {
-  const [filters, setFilters] = useState(INITIAL_FILTERS);
+  // Filters live in the URL (?search=...&type=Dog) so they survive opening an
+  // animal and coming back (browser Back or the "Back to Animals" link).
+  const [searchParams, setSearchParams] = useSearchParams();
+  const search = searchParams.get("search") || "";
+  const rawType = searchParams.get("type") || "All";
+  const type = ANIMAL_TYPES.includes(rawType) ? rawType : "All";
+  const filters = { search, type };
   const [animals, setAnimals] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
 
-  const hasActiveFilters =
-    filters.search.trim() !== "" || filters.type !== INITIAL_FILTERS.type;
+  const hasActiveFilters = search.trim() !== "" || type !== "All";
 
   useEffect(() => {
     const controller = new AbortController();
-    const delay = filters.search ? 250 : 0;
+    const delay = search ? 250 : 0;
 
     const timer = window.setTimeout(async () => {
       setLoading(true);
       setError("");
 
       const params = new URLSearchParams();
-      if (filters.search.trim()) params.set("search", filters.search.trim());
-      if (filters.type !== "All") params.set("type", filters.type);
+      if (search.trim()) params.set("search", search.trim());
+      if (type !== "All") params.set("type", type);
       const query = params.toString();
 
       try {
@@ -49,14 +53,28 @@ function Adoption() {
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [filters, reloadKey]);
+  }, [search, type, reloadKey]);
 
   function updateFilter(key) {
-    return (event) => setFilters((previous) => ({ ...previous, [key]: event.target.value }));
+    return (event) => {
+      const value = event.target.value;
+      setSearchParams(
+        (previous) => {
+          const next = new URLSearchParams(previous);
+          if (!value || (key === "type" && value === "All")) {
+            next.delete(key);
+          } else {
+            next.set(key, value);
+          }
+          return next;
+        },
+        { replace: true }
+      );
+    };
   }
 
   function resetFilters() {
-    setFilters(INITIAL_FILTERS);
+    setSearchParams({}, { replace: true });
   }
 
   return (

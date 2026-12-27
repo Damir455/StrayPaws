@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../api/client";
 import AnimalCard from "../components/AnimalCard";
+import { CONTACT_INFO } from "../constants";
 
 const STEPS = [
   {
@@ -214,6 +215,56 @@ function Home() {
                 View Active Reports
               </Link>
             </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Contact information */}
+      <section className="px-4 pb-20 sm:px-8" aria-labelledby="contact-heading">
+        <div className="container-page">
+          <div className="card card-body">
+            <div className="flex flex-col items-start gap-2 sm:flex-row sm:items-end sm:justify-between">
+              <div>
+                <p className="eyebrow mb-1">Contact</p>
+                <h2 id="contact-heading" className="text-2xl font-bold text-green-900 sm:text-3xl">
+                  Get in touch with StrayPaws
+                </h2>
+              </div>
+              <p className="max-w-md text-sm text-gray-600">
+                Questions about reporting, adopting, fostering or volunteering? Reach out and our
+                team will help.
+              </p>
+            </div>
+
+            <dl className="mt-6 grid gap-4 sm:grid-cols-2">
+              <div className="rounded-xl border border-gray-100 bg-[#F8F7F2] p-4">
+                <dt className="text-sm font-semibold text-green-900">📧 Email</dt>
+                <dd className="mt-1 text-gray-700">
+                  <a href={`mailto:${CONTACT_INFO.email}`} className="link break-all">
+                    {CONTACT_INFO.email}
+                  </a>
+                </dd>
+              </div>
+              <div className="rounded-xl border border-gray-100 bg-[#F8F7F2] p-4">
+                <dt className="text-sm font-semibold text-green-900">📞 Phone</dt>
+                <dd className="mt-1 text-gray-700">
+                  <a
+                    href={`tel:${CONTACT_INFO.phone.replace(/\s+/g, "")}`}
+                    className="link"
+                  >
+                    {CONTACT_INFO.phone}
+                  </a>
+                </dd>
+              </div>
+              <div className="rounded-xl border border-gray-100 bg-[#F8F7F2] p-4">
+                <dt className="text-sm font-semibold text-green-900">📍 Address</dt>
+                <dd className="mt-1 text-gray-700">{CONTACT_INFO.address}</dd>
+              </div>
+              <div className="rounded-xl border border-gray-100 bg-[#F8F7F2] p-4">
+                <dt className="text-sm font-semibold text-green-900">🕘 Office hours</dt>
+                <dd className="mt-1 text-gray-700">{CONTACT_INFO.hours}</dd>
+              </div>
+            </dl>
           </div>
         </div>
       </section>

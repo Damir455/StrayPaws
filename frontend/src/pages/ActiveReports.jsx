@@ -5,6 +5,7 @@ import { useAuth } from "../context/useAuth";
 import Alert from "../components/Alert";
 import ConfirmDialog from "../components/ConfirmDialog";
 import EmptyState from "../components/EmptyState";
+import MapLink from "../components/MapLink";
 import PageLoader from "../components/Loading";
 import StatusBadge from "../components/StatusBadge";
 import {
@@ -13,7 +14,7 @@ import {
   REPORT_URGENCIES,
   STAFF_ROLES,
 } from "../constants";
-import { formatDateTime } from "../utils/format";
+import { formatDateTime, reportTypeLabel } from "../utils/format";
 
 function buttonLabel(targetStatus) {
   if (targetStatus === "In Progress") return "Accept Report";
@@ -28,8 +29,8 @@ function buttonClass(targetStatus) {
 }
 
 function actionMeta(report, targetStatus) {
-  const type = String(report.type || "animal").toLowerCase();
-  const where = report.location || "the reported location";
+  const type = reportTypeLabel(report || {}).toLowerCase() || "animal";
+  const where = report.location || "a location pinned on the map";
 
   if (targetStatus === "In Progress") {
     return {
@@ -251,7 +252,7 @@ function ActiveReports() {
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
                     <h2 className="text-2xl font-bold text-green-900">
-                      {report.type}
+                      {reportTypeLabel(report)}
                       <span className="ml-2 text-base font-medium text-gray-500">
                         • {report.condition}
                       </span>
@@ -266,7 +267,15 @@ function ActiveReports() {
                 <dl className="mt-4 grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
                   <div>
                     <dt className="inline font-semibold text-gray-700">Location: </dt>
-                    <dd className="inline text-gray-600">{report.location}</dd>
+                    <dd className="inline text-gray-600">
+                      {report.location || "Pinned on map"}
+                      <MapLink
+                        location={report.location}
+                        lat={report.lat}
+                        lng={report.lng}
+                        className="ml-3 align-middle"
+                      />
+                    </dd>
                   </div>
                   <div>
                     <dt className="inline font-semibold text-gray-700">Submitted: </dt>
@@ -291,11 +300,14 @@ function ActiveReports() {
                 </p>
 
                 {report.photo && (
-                  <img
-                    src={report.photo}
-                    alt={`Photo attached to the ${String(report.type).toLowerCase()} report`}
-                    className="mt-4 max-h-72 w-full max-w-md rounded-lg object-cover"
-                  />
+                  <div className="mt-4 aspect-[3/4] w-full max-w-[240px] overflow-hidden rounded-lg border border-gray-200 bg-gray-100">
+                    <img
+                      src={report.photo}
+                      alt={`Photo attached to the ${(reportTypeLabel(report) || "animal").toLowerCase()} report`}
+                      loading="lazy"
+                      className="h-full w-full object-cover"
+                    />
+                  </div>
                 )}
 
                 {report.resolutionNote && (

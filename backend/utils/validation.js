@@ -1,6 +1,8 @@
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const PHONE_PATTERN = /^[0-9+()\-.\s]{5,30}$/;
 const UPLOAD_REF_PATTERN = /^\/uploads\/[A-Za-z0-9][A-Za-z0-9._-]*$/;
+// Static starter photos bundled with the frontend (frontend/public/animals).
+const ANIMAL_PHOTO_PATTERN = /^\/animals\/[A-Za-z0-9][A-Za-z0-9._-]*$/;
 
 class HttpError extends Error {
   constructor(status, message, errors) {
@@ -15,7 +17,7 @@ function isAllowedImageReference(value) {
   if (typeof value !== "string") return false;
   const trimmed = value.trim();
   if (!trimmed || trimmed.length > 500) return false;
-  if (UPLOAD_REF_PATTERN.test(trimmed)) {
+  if (UPLOAD_REF_PATTERN.test(trimmed) || ANIMAL_PHOTO_PATTERN.test(trimmed)) {
     return !trimmed.includes("..");
   }
   if (/^https?:\/\//i.test(trimmed)) {
@@ -150,6 +152,27 @@ function createValidator(body) {
       }
       return value;
     },
+    number(field, { required = false, min = -Infinity, max = Infinity, label = field } = {}) {
+      const raw = source[field];
+      if (isMissing(raw) || (typeof raw === "string" && raw.trim() === "")) {
+        if (required) addError(field, `${label} is required.`);
+        return undefined;
+      }
+      let value;
+      if (typeof raw === "number") {
+        value = raw;
+      } else if (typeof raw === "string" && /^-?\d+(\.\d+)?$/.test(raw.trim())) {
+        value = Number(raw.trim());
+      } else {
+        addError(field, `${label} must be a number.`);
+        return undefined;
+      }
+      if (!Number.isFinite(value) || value < min || value > max) {
+        addError(field, `${label} must be between ${min} and ${max}.`);
+        return undefined;
+      }
+      return value;
+    },
     enum(field, allowed, { required = false, label = field } = {}) {
       const raw = source[field];
       if (isMissing(raw) || (typeof raw === "string" && raw.trim() === "")) {
@@ -183,7 +206,7 @@ function createValidator(body) {
       if (!isAllowedImageReference(raw)) {
         addError(
           field,
-          `${label} must be an uploaded image path (/uploads/...) or a valid http(s) URL.`
+          `${label} must be an uploaded image path (/uploads/...), a starter photo (/animals/...) or a valid http(s) URL.`
         );
         return undefined;
       }

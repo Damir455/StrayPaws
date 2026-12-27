@@ -294,7 +294,7 @@ function AdminAnimals() {
                               src={animal.image || PLACEHOLDER_IMAGE}
                               onError={handleImageError}
                               alt=""
-                              className="h-14 w-16 shrink-0 rounded-lg object-cover"
+                              className="h-14 w-14 shrink-0 rounded-lg bg-green-50 object-contain"
                             />
                             <div>
                               <p className="font-semibold text-gray-800">{animal.name}</p>

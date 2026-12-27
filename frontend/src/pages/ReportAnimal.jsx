@@ -1,5 +1,7 @@
+import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import Alert from "../components/Alert";
+import LocationPicker from "../components/LocationPicker";
 import {
   REPORT_CONDITIONS,
   REPORT_TYPES,
@@ -9,6 +11,12 @@ import {
 function ReportAnimal() {
   const [searchParams] = useSearchParams();
   const error = searchParams.get("error");
+  // Coordinates chosen on the map; they end up in hidden inputs of the same form.
+  const [pin, setPin] = useState({ lat: null, lng: null });
+  // Show the "what kind of animal?" text box only when "Other" is selected.
+  const [animalType, setAnimalType] = useState("");
+  // With a photo attached the description is optional (server checks the same rule).
+  const [hasPhoto, setHasPhoto] = useState(false);
 
   return (
     <div className="page-shell">
@@ -36,7 +44,14 @@ function ReportAnimal() {
             <label htmlFor="report-type" className="label">
               Animal Type
             </label>
-            <select id="report-type" name="type" defaultValue="" className="input" required>
+            <select
+              id="report-type"
+              name="type"
+              value={animalType}
+              onChange={(event) => setAnimalType(event.target.value)}
+              className="input"
+              required
+            >
               <option value="">Select animal type</option>
               {REPORT_TYPES.map((type) => (
                 <option key={type} value={type}>
@@ -46,9 +61,30 @@ function ReportAnimal() {
             </select>
           </div>
 
+          {animalType === "Other" && (
+            <div>
+              <label htmlFor="report-other-type" className="label">
+                What type of animal is it?
+              </label>
+              <input
+                id="report-other-type"
+                name="otherType"
+                type="text"
+                placeholder="e.g. Ferret, Turtle, Goat"
+                className="input"
+                minLength={2}
+                maxLength={60}
+                required
+              />
+              <p className="mt-1 text-xs text-gray-500">
+                Tell us which kind of animal you saw, since “Other” covers many species.
+              </p>
+            </div>
+          )}
+
           <div>
             <label htmlFor="report-location" className="label">
-              Location
+              Location or area
             </label>
             <input
               id="report-location"
@@ -58,8 +94,16 @@ function ReportAnimal() {
               className="input"
               minLength={3}
               maxLength={160}
-              required
             />
+            <p className="mt-1 text-xs text-gray-500">
+              No street name? Describe the area, pin the spot on the map below, or do both.
+            </p>
+          </div>
+
+          <div>
+            <LocationPicker value={pin} onChange={setPin} />
+            <input type="hidden" name="lat" value={pin.lat ?? ""} />
+            <input type="hidden" name="lng" value={pin.lng ?? ""} />
           </div>
 
           <div className="grid gap-5 sm:grid-cols-2">
@@ -116,15 +160,21 @@ function ReportAnimal() {
               placeholder="Describe the animal, its condition and the situation..."
               className="input"
               rows={5}
-              minLength={5}
+              minLength={hasPhoto ? undefined : 5}
               maxLength={2000}
-              required
+              required={!hasPhoto}
+              aria-describedby="report-description-hint"
             />
+            <p id="report-description-hint" className="mt-1 text-xs text-gray-500">
+              {hasPhoto
+                ? "Optional — you already attached a photo."
+                : "Add a description (at least 5 characters) or attach a photo below — one of them is enough."}
+            </p>
           </div>
 
           <div>
             <label htmlFor="report-photo" className="label">
-              Photo (optional)
+              Photo {hasPhoto ? "" : "(optional if you write a description)"}
             </label>
             <input
               id="report-photo"
@@ -132,6 +182,7 @@ function ReportAnimal() {
               type="file"
               accept="image/jpeg,image/png,image/webp"
               className="input"
+              onChange={(event) => setHasPhoto(Boolean(event.target.files && event.target.files.length))}
             />
             <p className="mt-1 text-xs text-gray-500">JPEG, PNG or WebP — up to 5 MB.</p>
           </div>

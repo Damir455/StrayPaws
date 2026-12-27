@@ -23,7 +23,9 @@ const APPLICATION_TRANSITIONS = {
   Rejected: [],
 };
 
-const REPORT_TYPES = ["Dog", "Cat", "Other"];
+// Reports can describe any kind of animal the shelter also lists (Dog, Cat,
+// Bird, Rabbit, Other). "Other" comes with a short free-text animal type.
+const REPORT_TYPES = [...ANIMAL_TYPES];
 const REPORT_CONDITIONS = ["Stray", "Injured", "Sick", "Abandoned"];
 const REPORT_URGENCIES = ["Normal", "High", "Emergency"];
 const REPORT_STATUSES = ["Pending", "In Progress", "Rescued", "Rejected"];

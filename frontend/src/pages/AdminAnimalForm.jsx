@@ -315,7 +315,7 @@ function AdminAnimalForm() {
                   src={animal.image}
                   onError={handleImageError}
                   alt={`Current photo of ${animal.name || "the animal"}`}
-                  className="mb-3 h-44 w-full rounded-lg object-cover sm:w-64"
+                  className="mb-3 aspect-square w-full max-w-56 rounded-lg bg-green-50 object-contain"
                 />
               )}
               <input

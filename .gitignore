@@ -16,3 +16,12 @@ backend/uploads/*
 .DS_Store
 
 PRESENTATION.md
+
+# old duplicate slide export at the repo root; the current one lives in presentation/
+/StrayPaws-Slides.pdf
+
+# presentation slides are submitted separately as a PDF, not kept in the repo
+presentation/
+
+backend/data/users.json
+backend/data/reports.json

@@ -6,7 +6,7 @@ StrayPaws is a full-stack animal rescue, reporting, adoption and fostering platf
 - **Volunteers** coordinate rescues (accept → rescue or reject reports) and review adoption/fostering applications.
 - **Shelter administrators** manage animal listings (add/edit/archive/restore), approve applications (which automatically updates the animal's status), and manage user roles.
 
-The app keeps the original green/light StrayPaws visual identity (`#F8F7F2` background, green-800/900 headings, rounded cards with soft shadows) and is implemented in JavaScript (React + Vite + Tailwind CSS v4 on the frontend, Node.js + Express on the backend).
+The app keeps the original green/light StrayPaws visual identity (`#F8F7F2` background, green-800/900 headings, rounded cards with soft shadows) and is implemented in JavaScript (React + Vite + Tailwind CSS v4 on the frontend, Node.js + Express on the backend). Reporting a stray optionally includes dropping a pin on a Leaflet / OpenStreetMap map (with browser "Use my location"), so animals in woods or fields without street names can still be located.
 
 ---
 
@@ -28,7 +28,7 @@ npm start              # http://localhost:3000 (or: npm run dev for auto-reload)
 
 On first start the backend:
 
-- seeds three starter animals (Max, Luna, Buddy) into `backend/data/animals.json` **only if that file is empty**;
+- seeds ten starter animals (Tomo, Medo, Rio, Kiwi, Loki, Pahulja, Milo, Mrvica, Garov and Kiki) into `backend/data/animals.json` **only if that file is empty**; their photos are bundled in `frontend/public/animals/` (served at `/animals/...`);
 - creates an initial Shelter administrator **only if no Shelter user exists yet**:
 
 | Environment | Email | Password |
@@ -107,7 +107,7 @@ All permissions are enforced on the backend (`requireAuth`, `requireRole` middle
 ### Animal management
 - Fields: name, type, breed, age, gender, size, location, description, healthInfo, image, status.
 - Statuses: `Available`, `Adopted`, `In Foster Care`.
-- Server-side filters: `search` (name, breed, description, location, type), `type`, and (staff only) `status` and `includeArchived=true`. The public Adoption page exposes name search and animal type only.
+- Server-side filters: `search` (name, breed, description, location, type), `type`, and (staff only) `status` and `includeArchived=true`. The public Adoption page exposes name search and animal type only; both are kept in the page URL (`/adoption?search=...&type=Dog`), so opening an animal and coming back (browser Back or "Back to Animals") keeps the filter instead of resetting to all animals.
 - Archive is a soft delete (`DELETE /api/animals/:id`), restored via `POST /api/animals/:id/restore`. Archived animals are hidden from the public and reject applications/reviews, but remain linked to existing applications and can be viewed by staff.
 - Photo upload is part of the animal form: the HTML form posts `multipart/form-data` with a `photo` file input, which Express parses with `multer`. Files must be JPEG/PNG/WebP, are validated by magic bytes (not just MIME/extension), limited to 5 MB and stored with a random UUID filename. On edit, leaving the file input empty keeps the current photo.
 
@@ -120,7 +120,8 @@ All permissions are enforced on the backend (`requireAuth`, `requireRole` middle
 - Applicants can view their own applications (`GET /api/applications/mine`); staff can list/filter all applications and approve or reject pending ones.
 
 ### Reports
-- Fields: `type` (Dog/Cat/Other), `location`, `condition` (Stray/Injured/Sick/Abandoned), `urgency` (Normal/High/Emergency), `description`, optional `photo`.
+- Fields: `type` (Dog/Cat/Bird/Rabbit/Other — same list as shelter animals), `otherType` (required free-text animal type of 2–60 characters only when `type` is `Other`, e.g. `Ferret`; ignored otherwise), `location` (text), optional map pin `lat` / `lng`, `condition` (Stray/Injured/Sick/Abandoned), `urgency` (Normal/High/Emergency), `description`, optional `photo`. `location` is required only when no pin is dropped; a pin-only report is valid. `description` is optional when a photo is attached (photo-only reports are accepted); without a photo it is required and must be at least 5 characters. The report form reveals the "What type of animal is it?" box only when **Other** is selected; public and staff views show it as `Other (Ferret)`.
+- Map pin: the report form shows a Leaflet / OpenStreetMap picker (free tiles, no API key). Citizens can click/tap the map, drag the pin, or press **Use my location** (browser geolocation) — useful where there are no streets. Coordinates are sent as hidden form fields, validated on the server (numbers; latitude −90..90, longitude −180..180; both required together), and stored as numbers on the report. Report cards show an **Open in Google Maps** link that uses the coordinates when present (otherwise the location text); no embedded map is rendered on the cards.
 - Statuses & transitions: `Pending → In Progress | Rejected`; `In Progress → Rescued | Rejected`; `Rescued` and `Rejected` are terminal (no reopening or returning to `Pending`).
 - Staff update status via `PATCH /api/reports/:id/status` with optional `resolutionNote`; accepting records who accepted and when, resolving records who resolved and when. Reports have no status history array.
 - Public report list (`GET /api/reports`) is sanitised: no reporter identity, user IDs or staff IDs. Staff receive the full view; `GET /api/reports/mine` returns the caller's own reports.
@@ -234,9 +235,11 @@ frontend/src/
     AuthContext.jsx      AuthProvider (session bootstrap, logout)
     useAuth.js           AuthContext + useAuth hook
   constants.js           option lists and status flows mirroring backend
-  utils/format.js        date formatting, initials, image placeholder/fallback
+  utils/format.js        date formatting, initials, image placeholder/fallback, Google Maps link builder
+  utils/map.js           Leaflet tile layer/attribution, marker icon, default map center
   components/            Navbar, Footer, AnimalCard, Alert, ConfirmDialog, EmptyState,
-                         Loading, ProtectedRoute, StatCard, StatusBadge
+                         Loading, ProtectedRoute, StatCard, StatusBadge, LocationPicker,
+                         MapLink
   pages/                 Home, Adoption, AnimalDetails, ReportAnimal, ActiveReports,
                          Login, Register, Dashboard, Profile, Applications,
                          ApplicationDetails, AdminAnimals, AdminAnimalForm, AdminUsers, NotFound
@@ -311,7 +314,7 @@ Moving from JSON files to a relational database (e.g., PostgreSQL) was evaluated
 2. Server-side animal search/type filter/detail and invalid filter handling.
 3. Registration forces `Citizen` even with `role: "Shelter"`; duplicate email, bad email, weak password rejected; password stored hashed.
 4. Login, `/me`, logout, bad credentials.
-5. Report validation, auth requirement, submission, public sanitization, `mine`, filters, citizen forbidden from status changes, old `PUT` alias removed.
+5. Report validation (including map pin rules: coordinates must be numeric, within range and paired; pin-only reports allowed; missing both location and pin rejected; Bird/Rabbit accepted and `Other` requires an `otherType` of 2–60 characters; description required at 5+ characters without a photo but optional when a photo is attached, so photo-only reports succeed), auth requirement, submission, public sanitization (pin coordinates and `otherType` included, reporter identity excluded), `mine`, filters, citizen forbidden from status changes, persistence, old `PUT` alias removed.
 6. Admin promoting a user to Volunteer; role rules (citizen forbidden, self-change blocked, invalid role rejected, volunteer can't list users).
 7. Volunteer report workflow (accept → rescue; skip/reopen invalid; reject is terminal; resolution note; staff vs public view; no `history` persisted).
 8. Animal CRUD/RBAC/filters/status side effects; legacy statuses rejected; archive/restore; archived hidden publicly, visible to staff with `includeArchived=true`.
@@ -324,7 +327,7 @@ Moving from JSON files to a relational database (e.g., PostgreSQL) was evaluated
 15. Restart persistence: stops server, clears backend module cache, restarts on same data dir; session cookie still valid, reports/animals/applications/uploads/dashboard stats intact, fresh login works.
 16. Public `/api/stats` returns only aggregate counts (rescues, active reports, available/adopted/foster animals, community members) with no personal data.
 17. Removed notification/activity endpoints return 404 and are no longer created in the data directory.
-18. Classic HTML form submissions (Post/Redirect/Get): register (including confirm-password mismatch and duplicate email), login, profile update, password change, adoption application (including validation error and duplicate prevention) and report submission (multipart) all return `303` with `Location` and the right `?success=`/`?error=` message; open-redirect attempts via `returnTo` fall back to `/`; unauthenticated form posts redirect to `/login`; session rotation keeps the form client logged in.
+18. Classic HTML form submissions (Post/Redirect/Get): register (including confirm-password mismatch and duplicate email), login, profile update, password change, adoption application (including validation error and duplicate prevention) and report submission (multipart) all return `303` with `Location` and the right `?success=`/`?error=` message; the multipart report submits hidden map coordinates and saves a pin-only report without location text, accepts Bird, requires/saves `otherType` for Other, and accepts a photo-only report (empty description with an uploaded photo) while rejecting an empty description with no photo; open-redirect attempts via `returnTo` fall back to `/`; unauthenticated form posts redirect to `/login`; session rotation keeps the form client logged in.
 
 **Result during development:** all 18 groups pass (`pass 18`, `fail 0`).
 
@@ -352,5 +355,5 @@ Moving from JSON files to a relational database (e.g., PostgreSQL) was evaluated
 - Admin creation in development uses a documented default password; change it after first login.
 - Sessions are persisted in a JSON file (`sessions.json`); suitable for dev/small deployments, not multi-instance production.
 - Public report photos/uploads are public URLs (unguessable UUID names) without per-file authorization.
-
+- Map tiles are loaded from OpenStreetMap over the internet and "Open in Google Maps" opens an external site; without internet the map background is blank (clicking still records coordinates). Browser geolocation ("Use my location") only works on `localhost` or HTTPS; clicking the map always works as a fallback.
 

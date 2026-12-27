@@ -46,6 +46,28 @@ export function handleImageError(event) {
   image.src = PLACEHOLDER_IMAGE;
 }
 
+// Simple "open in Google Maps" link for a report's location text.
+// Uses Google's public search URL so no API key or map library is needed.
+export function mapSearchUrl(location, lat, lng) {
+  const hasPin =
+    typeof lat === "number" &&
+    Number.isFinite(lat) &&
+    typeof lng === "number" &&
+    Number.isFinite(lng);
+  const query = hasPin ? `${lat},${lng}` : String(location || "").trim();
+  if (!query) return "";
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
+}
+
+// Display label for a report's animal type. When "Other" was picked, the
+// citizen's short text is shown too, e.g. "Other (Ferret)".
+export function reportTypeLabel(report) {
+  if (!report) return "";
+  const type = report.type || "";
+  if (type === "Other" && report.otherType) return `${type} (${report.otherType})`;
+  return type;
+}
+
 export function classNames(...values) {
   return values.filter(Boolean).join(" ");
 }

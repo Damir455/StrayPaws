@@ -8,6 +8,15 @@ export const ROLES = {
   SHELTER: "Shelter",
 };
 
+// Public contact details shown on the home page and in the footer.
+// Replace these placeholder values with the real shelter contacts.
+export const CONTACT_INFO = {
+  email: "info@straypaws.org",
+  phone: "+387 33 123 456",
+  address: "Ferhadija 12, 71000 Sarajevo, Bosnia and Herzegovina",
+  hours: "Monday – Saturday, 09:00 – 18:00",
+};
+
 export const ROLE_VALUES = ["Citizen", "Volunteer", "Shelter"];
 export const STAFF_ROLES = ["Volunteer", "Shelter"];
 
@@ -25,7 +34,8 @@ export const APPLICATION_STATUS_FLOW = {
 };
 export const ACTIVE_APPLICATION_STATUSES = ["Pending", "Approved"];
 
-export const REPORT_TYPES = ["Dog", "Cat", "Other"];
+// Mirrors REPORT_TYPES in backend/constants.js (same list as shelter animals).
+export const REPORT_TYPES = ["Dog", "Cat", "Bird", "Rabbit", "Other"];
 export const REPORT_CONDITIONS = ["Stray", "Injured", "Sick", "Abandoned"];
 export const REPORT_URGENCIES = ["Normal", "High", "Emergency"];
 export const REPORT_STATUSES = ["Pending", "In Progress", "Rescued", "Rejected"];
